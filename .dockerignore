@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+**/TestResults
+api/ClearDesk.Api/wwwroot
+.git
+.github
+docs
+*.md
