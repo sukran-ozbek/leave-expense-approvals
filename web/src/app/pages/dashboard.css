@@ -1,0 +1,128 @@
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.lead {
+  margin: 0.2rem 0 0;
+  color: var(--p-text-muted-color);
+}
+.head {
+  margin-bottom: 0.75rem;
+}
+.filters {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.tile {
+  background: #fff;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+}
+.tile .label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--p-text-muted-color);
+}
+.tile strong {
+  display: block;
+  font-size: 1.45rem;
+  margin: 0.15rem 0;
+}
+.tile small {
+  color: var(--p-text-muted-color);
+}
+.charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  margin: 0;
+}
+figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.link {
+  background: none;
+  border: none;
+  color: var(--p-primary-700);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0;
+}
+.chart {
+  height: 260px;
+  position: relative;
+}
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+table.data td,
+table.data th {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+  text-align: left;
+}
+.num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.table-filters {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sub {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--p-text-muted-color);
+}
+.warn {
+  color: var(--p-orange-600);
+  margin-left: 0.3rem;
+}
+@media (max-width: 1000px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}
+:host ::ng-deep .p-datatable th,
+:host ::ng-deep .p-tag {
+  white-space: nowrap;
+}
+.period {
+  white-space: nowrap;
+}

@@ -1,0 +1,316 @@
+<div class="head">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="lead">{{ data()?.scope }} · {{ data()?.headcount }} people</p>
+  </div>
+</div>
+
+<div class="filters" role="group" aria-label="Filters">
+  <p-datepicker
+    class="range-picker"
+    [(ngModel)]="range"
+    selectionMode="range"
+    [readonlyInput]="true"
+    dateFormat="d M yy"
+    [firstDayOfWeek]="1"
+    [showIcon]="true"
+    (onSelect)="onRange()"
+    ariaLabel="Date range"
+    inputId="range"
+  />
+  @if (canFilterDepartment()) {
+    <p-select
+      [options]="departments()"
+      optionLabel="name"
+      optionValue="id"
+      [(ngModel)]="departmentId"
+      [showClear]="true"
+      placeholder="All departments"
+      (onChange)="onFilter()"
+      ariaLabel="Department"
+    />
+  }
+</div>
+
+@if (data(); as d) {
+  <section class="tiles" aria-label="Key figures">
+    @for (t of tiles(); track t.label) {
+      <div class="tile">
+        <span class="label">{{ t.label }}</span>
+        <strong>{{ t.value }}</strong>
+        @if (t.hint) {
+          <small>{{ t.hint }}</small>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="charts">
+    @if (leave(); as c) {
+      <figure class="panel">
+        <figcaption>
+          <span>Leave days by month</span>
+          <button type="button" class="link" (click)="toggleData('leave')">
+            {{ showData()['leave'] ? 'Show chart' : 'Show data' }}
+          </button>
+        </figcaption>
+        @if (showData()['leave']) {
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th class="num">Annual</th>
+                <th class="num">Sick</th>
+                <th class="num">Unpaid</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.leaveByMonth; track m.month) {
+                <tr>
+                  <td>{{ monthName(m.month) }}</td>
+                  <td class="num">{{ m.annual }}</td>
+                  <td class="num">{{ m.sick }}</td>
+                  <td class="num">{{ m.unpaid }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="chart">
+            <p-chart
+              type="bar"
+              [data]="c.data"
+              [options]="c.options"
+              height="260px"
+              ariaLabel="Stacked bar chart of leave days by month and type"
+            />
+          </div>
+        }
+      </figure>
+    }
+
+    @if (approvalTime(); as c) {
+      <figure class="panel">
+        <figcaption>
+          <span>Average time to decide</span>
+          <button type="button" class="link" (click)="toggleData('time')">
+            {{ showData()['time'] ? 'Show chart' : 'Show data' }}
+          </button>
+        </figcaption>
+        @if (showData()['time']) {
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Month</th>
+                @if (d.includesLeave) {
+                  <th class="num">Leave</th>
+                }
+                @if (d.includesExpenses) {
+                  <th class="num">Expenses</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.approvalTimeByMonth; track m.month) {
+                <tr>
+                  <td>{{ monthName(m.month) }}</td>
+                  @if (d.includesLeave) {
+                    <td class="num">{{ hours(m.leaveHours) }}</td>
+                  }
+                  @if (d.includesExpenses) {
+                    <td class="num">{{ hours(m.expenseHours) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="chart">
+            <p-chart
+              type="line"
+              [data]="c.data"
+              [options]="c.options"
+              height="260px"
+              ariaLabel="Line chart of average hours to decide by month"
+            />
+          </div>
+        }
+      </figure>
+    }
+
+    @if (byCategory(); as c) {
+      <figure class="panel">
+        <figcaption>
+          <span>Approved spend by category</span>
+          <button type="button" class="link" (click)="toggleData('cat')">
+            {{ showData()['cat'] ? 'Show chart' : 'Show data' }}
+          </button>
+        </figcaption>
+        @if (showData()['cat'] || !d.spendByCategory.length) {
+          <table class="data">
+            <tbody>
+              @for (x of d.spendByCategory; track x.name) {
+                <tr>
+                  <td>{{ x.name }}</td>
+                  <td class="num">{{ money(x.amount, d.currency) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td>No approved claims in this range.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="chart">
+            <p-chart
+              type="bar"
+              [data]="c.data"
+              [options]="c.options"
+              height="260px"
+              ariaLabel="Bar chart of approved spend by category"
+            />
+          </div>
+        }
+      </figure>
+    }
+
+    @if (byDepartment(); as c) {
+      <figure class="panel">
+        <figcaption>
+          <span>Approved spend by department</span>
+          <button type="button" class="link" (click)="toggleData('dept')">
+            {{ showData()['dept'] ? 'Show chart' : 'Show data' }}
+          </button>
+        </figcaption>
+        @if (showData()['dept'] || !d.spendByDepartment.length) {
+          <table class="data">
+            <tbody>
+              @for (x of d.spendByDepartment; track x.name) {
+                <tr>
+                  <td>{{ x.name }}</td>
+                  <td class="num">{{ money(x.amount, d.currency) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td>No approved claims in this range.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="chart">
+            <p-chart
+              type="bar"
+              [data]="c.data"
+              [options]="c.options"
+              height="260px"
+              ariaLabel="Bar chart of approved spend by department"
+            />
+          </div>
+        }
+      </figure>
+    }
+  </section>
+}
+
+<section class="panel">
+  <div class="table-head">
+    <h2>All requests</h2>
+    <div class="table-filters">
+      <p-select
+        [options]="kinds()"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="kind"
+        (onChange)="onTableFilter()"
+        ariaLabel="Type"
+      />
+      <p-select
+        [options]="statuses"
+        optionLabel="label"
+        optionValue="value"
+        [(ngModel)]="status"
+        (onChange)="onTableFilter()"
+        ariaLabel="Status"
+      />
+      <input
+        pInputText
+        type="search"
+        placeholder="Search name or title"
+        [(ngModel)]="search"
+        (ngModelChange)="onSearch($event)"
+        aria-label="Search"
+      />
+      <p-button
+        label="Export CSV"
+        icon="pi pi-download"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="exportCsv()"
+      />
+    </div>
+  </div>
+  <p-table
+    [value]="rows()"
+    [lazy]="true"
+    (onLazyLoad)="lazyLoad($event)"
+    [paginator]="true"
+    [rows]="10"
+    [rowsPerPageOptions]="[10, 25, 50]"
+    [totalRecords]="total()"
+    [loading]="loadingTable()"
+    dataKey="id"
+    sortField="submittedAtUtc"
+    [sortOrder]="-1"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="{first}–{last} of {totalRecords}"
+    styleClass="p-datatable-sm"
+  >
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="employee">Employee <p-sorticon field="employee" /></th>
+        <th>Request</th>
+        <th>Period</th>
+        <th pSortableColumn="amount" class="num">Days / amount <p-sorticon field="amount" /></th>
+        <th pSortableColumn="status">Status <p-sorticon field="status" /></th>
+        <th pSortableColumn="submittedAtUtc">Submitted <p-sorticon field="submittedAtUtc" /></th>
+        <th pSortableColumn="approvalHours" class="num">
+          Time to decide <p-sorticon field="approvalHours" />
+        </th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-r>
+      <tr>
+        <td>
+          {{ r.employee }}<small class="sub">{{ r.department }}</small>
+        </td>
+        <td>
+          {{ r.summary }}
+          @if (r.overPolicy) {
+            <i
+              class="pi pi-exclamation-triangle warn"
+              title="Over policy"
+              aria-label="Over policy"
+            ></i>
+          }
+          @if (r.kind === 'Expense') {
+            <a class="sub" [routerLink]="['/expenses', r.id]">Open claim</a>
+          }
+        </td>
+        <td class="period">{{ r.period }}</td>
+        <td class="num">
+          {{ r.kind === 'Leave' ? r.days + ' d' : money(r.amount, data()?.currency) }}
+        </td>
+        <td><p-tag [value]="statusLabel(r.status)" [severity]="severity(r.status)" /></td>
+        <td>{{ r.submittedAtUtc | date: 'd MMM y' }}</td>
+        <td class="num">{{ hours(r.approvalHours) }}</td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="7">No requests match these filters.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</section>
