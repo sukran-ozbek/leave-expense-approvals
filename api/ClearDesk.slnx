@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ClearDesk.Api/ClearDesk.Api.csproj" />
+  <Project Path="ClearDesk.Tests/ClearDesk.Tests.csproj" />
+</Solution>
