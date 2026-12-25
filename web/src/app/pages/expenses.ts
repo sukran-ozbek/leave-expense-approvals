@@ -1,14 +1,15 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
-import { Tag } from 'primeng/tag';
 import { ApiService } from '../core/api.service';
 import { expenseStatusLabel, expenseStatusSeverity, formatMoney } from '../core/format';
 import { ExpenseSummary } from '../core/models';
+import { StatusChip } from '../ui/status-chip';
 
 @Component({
   selector: 'app-expenses',
-  imports: [RouterLink, Button, Tag],
+  imports: [RouterLink, MatButton, MatIcon, StatusChip],
   styles: `
     .head {
       display: flex;
@@ -19,6 +20,7 @@ import { ExpenseSummary } from '../core/models';
     h1 {
       margin: 0;
       font-size: 1.5rem;
+      font-weight: 600;
     }
     .list {
       display: flex;
@@ -30,14 +32,15 @@ import { ExpenseSummary } from '../core/models';
       gap: 1rem;
       align-items: center;
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.75rem;
       padding: 0.8rem 1rem;
       color: inherit;
       text-decoration: none;
     }
-    a.claim:hover {
-      border-color: var(--p-primary-color);
+    a.claim:hover,
+    a.claim:focus-visible {
+      border-color: var(--app-primary);
     }
     .what {
       flex: 1;
@@ -45,7 +48,7 @@ import { ExpenseSummary } from '../core/models';
     }
     .what small {
       display: block;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       margin-top: 0.15rem;
     }
     .amount {
@@ -57,7 +60,7 @@ import { ExpenseSummary } from '../core/models';
   template: `
     <div class="head">
       <h1>My expenses</h1>
-      <p-button label="New claim" icon="pi pi-plus" routerLink="/expenses/new" />
+      <a mat-flat-button routerLink="/expenses/new"><mat-icon>add</mat-icon> New claim</a>
     </div>
     <div class="list">
       @for (c of claims(); track c.id) {
@@ -69,12 +72,15 @@ import { ExpenseSummary } from '../core/models';
                 c.itemCount === 1 ? '' : 's'
               }}
               @if (c.hasPolicyWarnings) {
-                · <i class="pi pi-exclamation-triangle" aria-hidden="true"></i> over policy
+                ·
+                <span class="warn-text"
+                  ><mat-icon class="inline" aria-hidden="true">warning</mat-icon> over policy</span
+                >
               }
             </small>
           </div>
           <span class="amount">{{ money(c.total, c.currency) }}</span>
-          <p-tag [value]="statusLabel(c.status)" [severity]="statusSeverity(c.status)" />
+          <app-status [label]="statusLabel(c.status)" [tone]="statusSeverity(c.status)" />
         </a>
       } @empty {
         <p>No claims yet. Use “New claim” to add your first one.</p>

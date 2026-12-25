@@ -1,9 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { providePrimeNG } from 'primeng/config';
 import { CalendarPage } from './calendar';
 import { DashboardPage } from './dashboard';
 import { ExpenseFormPage } from './expense-form';
@@ -35,8 +34,7 @@ describe('pages render with API data', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        providePrimeNG({ theme: 'none' }),
-        MessageService,
+        provideNativeDateAdapter(),
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);

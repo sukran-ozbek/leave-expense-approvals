@@ -67,7 +67,7 @@ The demo company, **Kestrel Labs** (41 people in six departments), and every nam
 | Validation | FluentValidation, errors returned as ProblemDetails |
 | Email | Outbox table and a background service; MailKit over any SMTP provider |
 | API docs | Swagger / OpenAPI |
-| Front end | Angular 22 (standalone components, signals, zoneless), PrimeNG 22, Chart.js |
+| Front end | Angular 22 (standalone components, signals, zoneless), Angular Material 22, Chart.js, self-hosted Material Symbols icons |
 | Tests | xUnit (unit + integration with `WebApplicationFactory`), Vitest |
 | CI | GitHub Actions: build and tests for the API, format check, tests and build for the web app |
 | Hosting | One Docker image: the Angular build is served by the API |
@@ -75,7 +75,7 @@ The demo company, **Kestrel Labs** (41 people in six departments), and every nam
 ## Architecture
 
 ```
- Angular + PrimeNG (served from wwwroot)          ASP.NET Core API
+ Angular Material (served from wwwroot)            ASP.NET Core API
  ┌──────────────────────────┐   HTTPS/JSON   ┌─────────────────────────────────────────┐
  │ /leave      my leave     │───────────────▶│ /api/leave       LeaveService           │
  │ /expenses   my claims    │   JWT bearer   │ /api/expenses    ExpenseService         │
@@ -167,7 +167,7 @@ Open http://localhost:8080. Swagger is at http://localhost:8080/swagger.
 
 ```bash
 cd api && dotnet test ClearDesk.slnx   # 104 tests: rules, policy, KPIs, CSV, outbox, and full API flows per role
-cd web && npm test                      # 37 tests: helpers, chart data, auth, and the main screens
+cd web && npm test                      # 40 tests: helpers, UI parts, chart data, auth, and the main screens
 cd web && npm run lint:format && npm run build
 ```
 
@@ -201,7 +201,6 @@ Making the repository public, creating hosting accounts and connecting a real em
 - One currency per company. Multi-currency claims would need exchange rates per item date.
 - The outbox dispatcher assumes one running instance. With several, claim rows with `SELECT … FOR UPDATE SKIP LOCKED`.
 - Anyone can sign in to the public demo and change demo data; empty the database to reseed.
-- PrimeNG 22 is published under the PrimeUI License. Without a key it shows an "Invalid PrimeUI License" notice in the corner (hidden in the screenshots above). Individuals and small companies can get a free Community key; paste it into `web/src/app/primeui-license.ts`. A company that reuses this code needs a licence that fits its size.
 
 ## License
 

@@ -1,7 +1,8 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { MatIconButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Badge } from 'primeng/badge';
-import { Button } from 'primeng/button';
 import { filter } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -9,27 +10,25 @@ import { canApprove, menuFor } from '../core/nav';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, Badge],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconButton, MatIcon, MatTooltip],
   styleUrl: './shell.css',
   template: `
     <div class="layout" [class.menu-open]="menuOpen()">
       <aside class="side">
         <a class="brand" routerLink="/leave">
-          <span class="logo" aria-hidden="true"><i class="pi pi-check-circle"></i></span>
+          <span class="logo" aria-hidden="true"><mat-icon>task_alt</mat-icon></span>
           <span>ClearDesk</span>
         </a>
         <p class="company">Kestrel Labs</p>
         <nav aria-label="Main">
           @for (item of menu(); track item.link) {
             <a [routerLink]="item.link" routerLinkActive="active" (click)="menuOpen.set(false)">
-              <i [class]="item.icon" aria-hidden="true"></i>
+              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
               <span>{{ item.label }}</span>
               @if (item.badge === 'approvals' && pending() > 0) {
-                <p-badge
-                  [value]="pending()"
-                  severity="danger"
-                  [attr.aria-label]="pending() + ' waiting'"
-                />
+                <span class="count" [attr.aria-label]="pending() + ' waiting'">{{
+                  pending()
+                }}</span>
               }
             </a>
           }
@@ -39,25 +38,26 @@ import { canApprove, menuFor } from '../core/nav';
             <strong>{{ auth.user()?.fullName }}</strong>
             <small>{{ auth.user()?.jobTitle }} · {{ roleLabel() }}</small>
           </div>
-          <p-button
-            icon="pi pi-sign-out"
-            [text]="true"
-            severity="secondary"
-            ariaLabel="Sign out"
-            (onClick)="auth.logout()"
-          />
+          <button
+            mat-icon-button
+            aria-label="Sign out"
+            matTooltip="Sign out"
+            (click)="auth.logout()"
+          >
+            <mat-icon>logout</mat-icon>
+          </button>
         </div>
       </aside>
       <div class="main">
         <header class="top">
-          <p-button
+          <button
+            mat-icon-button
             class="burger"
-            icon="pi pi-bars"
-            [text]="true"
-            severity="secondary"
-            ariaLabel="Menu"
-            (onClick)="menuOpen.set(!menuOpen())"
-          />
+            aria-label="Menu"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            <mat-icon>menu</mat-icon>
+          </button>
           <span class="demo">Demo company · all names and numbers are made up</span>
         </header>
         <main class="content">
@@ -82,7 +82,7 @@ export class Shell implements OnInit {
 
   ngOnInit(): void {
     this.refreshCount();
-    // Keep the approvals badge right after a decision elsewhere in the app.
+    // Keep the approvals count right after a decision elsewhere in the app.
     this.router.events
       .pipe(filter((e) => e instanceof NavigationEnd))
       .subscribe(() => this.refreshCount());

@@ -1,4 +1,4 @@
-// jsdom has no ResizeObserver; PrimeNG's tabs use it to size the active-tab ink bar.
+// jsdom has no ResizeObserver; Chart.js and Material's tab header use it to track size.
 class ResizeObserverStub {
   observe(): void {}
   unobserve(): void {}

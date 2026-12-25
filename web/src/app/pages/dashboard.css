@@ -8,7 +8,7 @@ h2 {
 }
 .lead {
   margin: 0.2rem 0 0;
-  color: var(--p-text-muted-color);
+  color: var(--app-muted);
 }
 .head {
   margin-bottom: 0.75rem;
@@ -27,14 +27,14 @@ h2 {
 }
 .tile {
   background: #fff;
-  border: 1px solid var(--p-content-border-color);
+  border: 1px solid var(--app-border);
   border-radius: 0.75rem;
   padding: 0.85rem 1rem;
 }
 .tile .label {
   display: block;
   font-size: 0.8rem;
-  color: var(--p-text-muted-color);
+  color: var(--app-muted);
 }
 .tile strong {
   display: block;
@@ -42,7 +42,7 @@ h2 {
   margin: 0.15rem 0;
 }
 .tile small {
-  color: var(--p-text-muted-color);
+  color: var(--app-muted);
 }
 .charts {
   display: grid;
@@ -52,7 +52,7 @@ h2 {
 }
 .panel {
   background: #fff;
-  border: 1px solid var(--p-content-border-color);
+  border: 1px solid var(--app-border);
   border-radius: 0.75rem;
   padding: 1rem;
   margin: 0;
@@ -67,7 +67,7 @@ figcaption {
 .link {
   background: none;
   border: none;
-  color: var(--p-primary-700);
+  color: var(--app-primary);
   cursor: pointer;
   font: inherit;
   font-size: 0.85rem;
@@ -85,7 +85,7 @@ table.data {
 table.data td,
 table.data th {
   padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid var(--p-content-border-color);
+  border-bottom: 1px solid var(--app-border);
   text-align: left;
 }
 .num {
@@ -108,10 +108,10 @@ table.data th {
 .sub {
   display: block;
   font-size: 0.8rem;
-  color: var(--p-text-muted-color);
+  color: var(--app-muted);
 }
 .warn {
-  color: var(--p-orange-600);
+  color: var(--app-warn-text);
   margin-left: 0.3rem;
 }
 @media (max-width: 1000px) {
@@ -119,10 +119,36 @@ table.data th {
     grid-template-columns: 1fr;
   }
 }
-:host ::ng-deep .p-datatable th,
-:host ::ng-deep .p-tag {
+
+.range {
+  width: 17rem;
+}
+.table-wrap {
+  overflow-x: auto;
+  position: relative;
+}
+mat-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+table[mat-table] {
+  width: 100%;
+}
+th.mat-mdc-header-cell {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.nowrap {
   white-space: nowrap;
 }
-.period {
-  white-space: nowrap;
+td.empty {
+  padding: 1rem;
+  color: var(--app-muted);
+}
+
+td.mat-column-employee,
+td.mat-column-request {
+  min-width: 10rem;
 }

@@ -1,12 +1,13 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, TemplateRef, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
+import { MatTab, MatTabGroup } from '@angular/material/tabs';
 import { RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Dialog } from 'primeng/dialog';
-import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
-import { Tag } from 'primeng/tag';
-import { Textarea } from 'primeng/textarea';
+import { Observable } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import {
   formatDays,
@@ -17,6 +18,8 @@ import {
   problemMessage,
 } from '../core/format';
 import { ApprovalQueue, Decision, ExpenseApprovalItem, LeaveApprovalItem } from '../core/models';
+import { StatusChip } from '../ui/status-chip';
+import { ToastService } from '../ui/toast.service';
 
 interface Pending {
   kind: 'leave' | 'expense';
@@ -26,39 +29,48 @@ interface Pending {
   title: string;
 }
 
+type TabKey = 'leave' | 'expenses' | 'pay';
+
 @Component({
   selector: 'app-approvals',
   imports: [
     FormsModule,
     RouterLink,
-    Button,
-    Dialog,
-    Tabs,
-    TabList,
-    Tab,
-    TabPanels,
-    TabPanel,
-    Tag,
-    Textarea,
+    MatButton,
+    MatDialogModule,
+    MatFormField,
+    MatLabel,
+    MatIcon,
+    MatInput,
+    MatTabGroup,
+    MatTab,
+    StatusChip,
   ],
   styles: `
     h1 {
       margin: 0 0 0.25rem;
       font-size: 1.5rem;
+      font-weight: 600;
     }
     .lead {
       margin: 0 0 1rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
+    }
+    .tabs {
+      background: #fff;
+      border: 1px solid var(--app-border);
+      border-radius: 0.75rem;
+      overflow: hidden;
     }
     .cards {
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      padding-top: 0.5rem;
+      padding: 1rem;
     }
     .card {
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.75rem;
       padding: 1rem;
       display: grid;
@@ -68,9 +80,10 @@ interface Pending {
     .card h3 {
       margin: 0 0 0.25rem;
       font-size: 1rem;
+      font-weight: 600;
     }
     .meta {
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       font-size: 0.9rem;
     }
     .facts {
@@ -79,16 +92,15 @@ interface Pending {
       gap: 0.4rem 1.2rem;
       margin-top: 0.5rem;
       font-size: 0.9rem;
-    }
-    .facts .warn {
-      color: var(--p-orange-700);
+      align-items: center;
     }
     .actions {
       display: flex;
       gap: 0.5rem;
-      align-items: flex-start;
+      align-items: center;
       flex-wrap: wrap;
       justify-content: flex-end;
+      align-self: start;
     }
     .note {
       font-style: italic;
@@ -97,7 +109,7 @@ interface Pending {
     .empty {
       padding: 2rem 0;
       text-align: center;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     @media (max-width: 700px) {
       .card {
@@ -112,16 +124,13 @@ interface Pending {
     <h1>Approvals</h1>
     <p class="lead">Requests waiting for you. People get an email as soon as you decide.</p>
 
-    <p-tabs [value]="tab()" (valueChange)="tab.set($any($event))">
-      <p-tablist>
-        <p-tab value="leave">Leave ({{ queue()?.leave?.length ?? 0 }})</p-tab>
-        <p-tab value="expenses">Expenses ({{ queue()?.expenses?.length ?? 0 }})</p-tab>
-        @if (showPayments()) {
-          <p-tab value="pay">To pay ({{ queue()?.toReimburse?.length ?? 0 }})</p-tab>
-        }
-      </p-tablist>
-      <p-tabpanels>
-        <p-tabpanel value="leave">
+    <div class="tabs">
+      <mat-tab-group
+        [selectedIndex]="tabIndex()"
+        (selectedIndexChange)="selectIndex($event)"
+        animationDuration="0ms"
+      >
+        <mat-tab [label]="'Leave (' + (queue()?.leave?.length ?? 0) + ')'">
           <div class="cards">
             @for (r of queue()?.leave ?? []; track r.id) {
               <article class="card" [attr.aria-label]="r.employeeName + ', ' + label(r.type)">
@@ -130,18 +139,17 @@ interface Pending {
                   <div class="meta">{{ r.department }} · asked {{ hours(r.waitingHours) }} ago</div>
                   <div class="facts">
                     <span
-                      ><i class="pi pi-calendar" aria-hidden="true"></i> {{ period(r) }} ({{
-                        days(r.days)
-                      }})</span
+                      ><mat-icon class="inline" aria-hidden="true">event</mat-icon>
+                      {{ period(r) }} ({{ days(r.days) }})</span
                     >
                     @if (r.annualDaysLeftAfter !== null) {
-                      <span [class.warn]="r.annualDaysLeftAfter < 3"
+                      <span [class.warn-text]="r.annualDaysLeftAfter < 3"
                         >{{ days(r.annualDaysLeftAfter) }} left after this</span
                       >
                     }
                     @if (r.alsoAway.length) {
-                      <span class="warn"
-                        ><i class="pi pi-users" aria-hidden="true"></i> Also away:
+                      <span class="warn-text"
+                        ><mat-icon class="inline" aria-hidden="true">group</mat-icon> Also away:
                         {{ r.alsoAway.join(', ') }}</span
                       >
                     } @else {
@@ -154,29 +162,25 @@ interface Pending {
                 </div>
                 <div class="actions">
                   @if (r.escalated) {
-                    <p-tag value="Waiting over 3 days" severity="warn" />
+                    <app-status label="Waiting over 3 days" tone="warn" />
                   }
-                  <p-button
-                    label="Decline"
-                    severity="secondary"
-                    [outlined]="true"
-                    (onClick)="ask('leave', r, 'Reject')"
-                  />
-                  <p-button
-                    label="Approve"
-                    icon="pi pi-check"
-                    (onClick)="decideLeave(r, 'Approve')"
-                    [loading]="busyId() === r.id"
-                  />
+                  <button mat-stroked-button (click)="ask('leave', r, 'Reject')">Decline</button>
+                  <button
+                    mat-flat-button
+                    (click)="decideLeave(r, 'Approve')"
+                    [disabled]="busyId() === r.id"
+                  >
+                    <mat-icon>check</mat-icon> Approve
+                  </button>
                 </div>
               </article>
             } @empty {
               <p class="empty">No leave requests waiting. Nice.</p>
             }
           </div>
-        </p-tabpanel>
+        </mat-tab>
 
-        <p-tabpanel value="expenses">
+        <mat-tab [label]="'Expenses (' + (queue()?.expenses?.length ?? 0) + ')'">
           <div class="cards">
             @for (c of queue()?.expenses ?? []; track c.id) {
               <article class="card" [attr.aria-label]="c.employeeName + ', ' + c.title">
@@ -198,8 +202,8 @@ interface Pending {
                       <span>Finance approves next</span>
                     }
                     @if (c.hasPolicyWarnings) {
-                      <span class="warn"
-                        ><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> Over policy
+                      <span class="warn-text"
+                        ><mat-icon class="inline" aria-hidden="true">warning</mat-icon> Over policy
                         on some items</span
                       >
                     }
@@ -207,39 +211,30 @@ interface Pending {
                 </div>
                 <div class="actions">
                   @if (c.escalated) {
-                    <p-tag value="Waiting over 3 days" severity="warn" />
+                    <app-status label="Waiting over 3 days" tone="warn" />
                   }
-                  <p-button
-                    label="Details"
-                    severity="secondary"
-                    [text]="true"
-                    [routerLink]="['/expenses', c.id]"
-                  />
-                  <p-button
-                    label="Decline"
-                    severity="secondary"
-                    [outlined]="true"
-                    (onClick)="ask('expense', c, 'Reject')"
-                  />
-                  <p-button
-                    label="Approve"
-                    icon="pi pi-check"
-                    (onClick)="decideExpense(c, 'Approve')"
-                    [loading]="busyId() === c.id"
-                  />
+                  <a mat-button [routerLink]="['/expenses', c.id]">Details</a>
+                  <button mat-stroked-button (click)="ask('expense', c, 'Reject')">Decline</button>
+                  <button
+                    mat-flat-button
+                    (click)="decideExpense(c, 'Approve')"
+                    [disabled]="busyId() === c.id"
+                  >
+                    <mat-icon>check</mat-icon> Approve
+                  </button>
                 </div>
               </article>
             } @empty {
               <p class="empty">No claims waiting.</p>
             }
           </div>
-        </p-tabpanel>
+        </mat-tab>
 
         @if (showPayments()) {
-          <p-tabpanel value="pay">
+          <mat-tab [label]="'To pay (' + (queue()?.toReimburse?.length ?? 0) + ')'">
             <div class="cards">
               @for (c of queue()?.toReimburse ?? []; track c.id) {
-                <article class="card">
+                <article class="card" [attr.aria-label]="c.employeeName + ', ' + c.title">
                   <div>
                     <h3>{{ c.employeeName }} · {{ c.title }}</h3>
                     <div class="meta">
@@ -250,70 +245,54 @@ interface Pending {
                     </div>
                   </div>
                   <div class="actions">
-                    <p-button
-                      label="Details"
-                      severity="secondary"
-                      [text]="true"
-                      [routerLink]="['/expenses', c.id]"
-                    />
-                    <p-button
-                      label="Mark as paid"
-                      icon="pi pi-wallet"
-                      (onClick)="pay(c)"
-                      [loading]="busyId() === c.id"
-                    />
+                    <a mat-button [routerLink]="['/expenses', c.id]">Details</a>
+                    <button mat-flat-button (click)="pay(c)" [disabled]="busyId() === c.id">
+                      <mat-icon>payments</mat-icon> Mark as paid
+                    </button>
                   </div>
                 </article>
-              } @empty {
-                <p class="empty">Nothing to pay out.</p>
               }
             </div>
-          </p-tabpanel>
+          </mat-tab>
         }
-      </p-tabpanels>
-    </p-tabs>
+      </mat-tab-group>
+    </div>
 
-    <p-dialog
-      [header]="'Decline: ' + (pending()?.title ?? '')"
-      [visible]="pending() !== null"
-      (visibleChange)="!$event && pending.set(null)"
-      [modal]="true"
-      [style]="{ width: '28rem' }"
-    >
-      <label for="note" style="font-weight: 600; display: block; margin-bottom: 0.4rem"
-        >Reason (they'll see this)</label
-      >
-      <textarea
-        pTextarea
-        id="note"
-        rows="3"
-        class="w-full"
-        [(ngModel)]="note"
-        maxlength="500"
-      ></textarea>
-      <ng-template #footer>
-        <p-button label="Back" severity="secondary" [text]="true" (onClick)="pending.set(null)" />
-        <p-button
-          label="Decline"
-          severity="danger"
-          [disabled]="!note.trim()"
-          (onClick)="confirmDecline()"
-        />
-      </ng-template>
-    </p-dialog>
+    <ng-template #declineDialog>
+      <h2 mat-dialog-title>Decline {{ pending()?.title }}</h2>
+      <mat-dialog-content>
+        <mat-form-field appearance="outline" class="w-full" style="margin-top: 0.5rem">
+          <mat-label>Reason (they'll see this)</mat-label>
+          <textarea matInput rows="3" maxlength="500" [(ngModel)]="note" cdkFocusInitial></textarea>
+        </mat-form-field>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button mat-dialog-close>Back</button>
+        <button mat-flat-button class="danger" [disabled]="!note.trim()" (click)="confirmDecline()">
+          Decline
+        </button>
+      </mat-dialog-actions>
+    </ng-template>
   `,
 })
 export class ApprovalsPage implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly toast = inject(MessageService);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(MatDialog);
+  private readonly declineDialog = viewChild.required<TemplateRef<unknown>>('declineDialog');
+  private dialogRef: MatDialogRef<unknown> | null = null;
 
   protected readonly queue = signal<ApprovalQueue | null>(null);
-  protected readonly tab = signal<string>('leave');
+  protected readonly tab = signal<TabKey>('leave');
   protected readonly busyId = signal<string | null>(null);
   protected readonly pending = signal<Pending | null>(null);
   protected note = '';
 
   protected readonly showPayments = computed(() => (this.queue()?.toReimburse.length ?? 0) > 0);
+  private readonly tabKeys = computed<TabKey[]>(() =>
+    this.showPayments() ? ['leave', 'expenses', 'pay'] : ['leave', 'expenses'],
+  );
+  protected readonly tabIndex = computed(() => Math.max(0, this.tabKeys().indexOf(this.tab())));
 
   protected readonly label = leaveTypeLabel;
   protected readonly days = formatDays;
@@ -325,6 +304,10 @@ export class ApprovalsPage implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+  }
+
+  protected selectIndex(i: number): void {
+    this.tab.set(this.tabKeys()[i] ?? 'leave');
   }
 
   private load(pickTab = false): void {
@@ -353,6 +336,13 @@ export class ApprovalsPage implements OnInit {
     const title =
       kind === 'leave' ? `${item.employeeName}'s leave` : `${item.employeeName}'s claim`;
     this.pending.set({ kind, id: item.id, version: item.version, decision, title });
+    this.dialogRef = this.dialog.open(this.declineDialog(), {
+      width: '28rem',
+      autoFocus: 'dialog',
+    });
+    this.dialogRef.afterClosed().subscribe(() => {
+      this.dialogRef = null;
+    });
   }
 
   protected confirmDecline(): void {
@@ -361,6 +351,7 @@ export class ApprovalsPage implements OnInit {
       return;
     }
     this.pending.set(null);
+    this.dialogRef?.close();
     const call =
       p.kind === 'leave'
         ? this.api.decideLeave(p.id, p.decision, p.version, this.note)
@@ -394,12 +385,7 @@ export class ApprovalsPage implements OnInit {
     );
   }
 
-  private run(
-    id: string,
-    call: ReturnType<ApiService['decideLeave']>,
-    summary: string,
-    detail: string,
-  ): void {
+  private run(id: string, call: Observable<unknown>, summary: string, detail: string): void {
     this.busyId.set(id);
     call.subscribe({
       next: () => {
@@ -409,12 +395,7 @@ export class ApprovalsPage implements OnInit {
       },
       error: (err) => {
         this.busyId.set(null);
-        this.toast.add({
-          severity: 'error',
-          summary: 'Not saved',
-          detail: problemMessage(err),
-          life: 6000,
-        });
+        this.toast.add({ severity: 'error', summary: 'Not saved', detail: problemMessage(err) });
         this.load();
       },
     });

@@ -1,15 +1,18 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormField, MatLabel, MatPrefix, MatSuffix } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
+import { MatPaginator, PageEvent } from '@angular/material/paginator';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatOption, MatSelect } from '@angular/material/select';
+import { MatSort, MatSortHeader, Sort } from '@angular/material/sort';
+import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
-import { UIChart } from 'primeng/chart';
-import { DatePicker } from 'primeng/datepicker';
-import { InputText } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
-import { TableLazyLoadEvent, TableModule } from 'primeng/table';
-import { Tag } from 'primeng/tag';
-import { Subject, debounceTime } from 'rxjs';
+import { debounceTime, Subject } from 'rxjs';
 import { ApiService, saveBlob } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import {
@@ -21,6 +24,18 @@ import {
 } from '../core/dashboard-charts';
 import { formatHours, formatMoney, toIsoDay } from '../core/format';
 import { DashboardData, Department, RequestRow, TableQuery } from '../core/models';
+import { ChartComponent } from '../ui/chart';
+import { StatusChip, Tone } from '../ui/status-chip';
+
+export const COLUMNS = [
+  'employee',
+  'request',
+  'period',
+  'amount',
+  'status',
+  'submittedAtUtc',
+  'approvalHours',
+];
 
 @Component({
   selector: 'app-dashboard',
@@ -28,13 +43,23 @@ import { DashboardData, Department, RequestRow, TableQuery } from '../core/model
     FormsModule,
     RouterLink,
     DatePipe,
-    Button,
-    UIChart,
-    DatePicker,
-    InputText,
-    Select,
-    TableModule,
-    Tag,
+    MatButton,
+    MatDatepickerModule,
+    MatFormField,
+    MatLabel,
+    MatPrefix,
+    MatSuffix,
+    MatIcon,
+    MatInput,
+    MatPaginator,
+    MatProgressBar,
+    MatSelect,
+    MatOption,
+    MatSort,
+    MatSortHeader,
+    MatTableModule,
+    ChartComponent,
+    StatusChip,
   ],
   styleUrl: './dashboard.css',
   templateUrl: './dashboard.html',
@@ -43,19 +68,23 @@ export class DashboardPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
 
-  protected range: Date[] = defaultRange();
+  protected from: Date | null = defaultRange()[0];
+  protected to: Date | null = defaultRange()[1];
   protected departmentId: string | null = null;
   protected kind: string | null = null;
   protected status: string | null = null;
   protected search = '';
 
+  protected readonly columns = COLUMNS;
   protected readonly data = signal<DashboardData | null>(null);
   protected readonly departments = signal<Department[]>([]);
   protected readonly rows = signal<RequestRow[]>([]);
   protected readonly total = signal(0);
+  protected readonly pageIndex = signal(0);
+  protected readonly pageSize = signal(10);
   protected readonly loadingTable = signal(false);
   protected readonly showData = signal<Record<string, boolean>>({});
-  private lastLazy: TableLazyLoadEvent = { first: 0, rows: 10 };
+  private sort: Sort = { active: 'submittedAtUtc', direction: 'desc' };
   private readonly searchChanges = new Subject<string>();
 
   protected readonly canFilterDepartment = computed(() => this.auth.hasRole('Admin', 'Finance'));
@@ -103,14 +132,16 @@ export class DashboardPage implements OnInit {
     }
     this.searchChanges.pipe(debounceTime(300)).subscribe(() => this.reloadTable());
     this.loadDashboard();
+    this.loadTable();
   }
 
   protected toggleData(key: string): void {
     this.showData.update((s) => ({ ...s, [key]: !s[key] }));
   }
 
+  /** The range picker fires once per end; reload only when both ends are set. */
   protected onRange(): void {
-    if (this.range?.[0] && this.range?.[1]) {
+    if (this.from && this.to) {
       this.loadDashboard();
       this.reloadTable();
     }
@@ -129,27 +160,25 @@ export class DashboardPage implements OnInit {
     this.searchChanges.next(value);
   }
 
-  protected lazyLoad(event: TableLazyLoadEvent): void {
-    this.lastLazy = event;
-    this.loadingTable.set(true);
-    this.api.requests(this.query(event)).subscribe({
-      next: (page) => {
-        this.rows.set(page.items);
-        this.total.set(page.total);
-        this.loadingTable.set(false);
-      },
-      error: () => this.loadingTable.set(false),
-    });
+  protected onSort(s: Sort): void {
+    this.sort = s;
+    this.reloadTable();
+  }
+
+  protected onPage(e: PageEvent): void {
+    this.pageIndex.set(e.pageIndex);
+    this.pageSize.set(e.pageSize);
+    this.loadTable();
   }
 
   protected exportCsv(): void {
-    const q = this.query(this.lastLazy);
+    const q = this.query();
     this.api
       .requestsCsv(q)
       .subscribe((blob) => saveBlob(blob, `requests-${q.from}-to-${q.to}.csv`));
   }
 
-  protected severity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+  protected tone(status: string): Tone {
     switch (status) {
       case 'Approved':
         return 'info';
@@ -158,7 +187,7 @@ export class DashboardPage implements OnInit {
       case 'Rejected':
         return 'danger';
       case 'Cancelled':
-        return 'secondary';
+        return 'neutral';
       default:
         return 'warn';
     }
@@ -177,7 +206,20 @@ export class DashboardPage implements OnInit {
   }
 
   private reloadTable(): void {
-    this.lazyLoad({ ...this.lastLazy, first: 0 });
+    this.pageIndex.set(0);
+    this.loadTable();
+  }
+
+  private loadTable(): void {
+    this.loadingTable.set(true);
+    this.api.requests(this.query()).subscribe({
+      next: (page) => {
+        this.rows.set(page.items);
+        this.total.set(page.total);
+        this.loadingTable.set(false);
+      },
+      error: () => this.loadingTable.set(false),
+    });
   }
 
   private loadDashboard(): void {
@@ -186,14 +228,14 @@ export class DashboardPage implements OnInit {
   }
 
   private dates(): [string, string] {
-    const [a, b] = this.range;
-    return [toIsoDay(a), toIsoDay(b ?? a)];
+    const [defFrom, defTo] = defaultRange();
+    const a = this.from ?? defFrom;
+    return [toIsoDay(a), toIsoDay(this.to ?? a ?? defTo)];
   }
 
-  private query(e: TableLazyLoadEvent): TableQuery {
+  query(): TableQuery {
     const [from, to] = this.dates();
-    const rows = e.rows ?? 10;
-    const sortField = typeof e.sortField === 'string' ? e.sortField : null;
+    const field = this.sort.direction ? this.sort.active : null;
     return {
       from,
       to,
@@ -201,16 +243,16 @@ export class DashboardPage implements OnInit {
       kind: this.kind,
       status: this.status,
       search: this.search.trim() || null,
-      sort: sortField === 'submittedAtUtc' ? null : sortField,
-      desc: sortField ? e.sortOrder === -1 : true,
-      page: Math.floor((e.first ?? 0) / rows) + 1,
-      pageSize: rows,
+      sort: !field || field === 'submittedAtUtc' ? null : field,
+      desc: field ? this.sort.direction === 'desc' : true,
+      page: this.pageIndex() + 1,
+      pageSize: this.pageSize(),
     };
   }
 }
 
 /** The last six months, ending today. */
-export function defaultRange(today = new Date()): Date[] {
+export function defaultRange(today = new Date()): [Date, Date] {
   const from = new Date(today.getFullYear(), today.getMonth() - 5, 1);
   const to = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return [from, to];

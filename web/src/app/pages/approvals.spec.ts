@@ -2,8 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { providePrimeNG } from 'primeng/config';
 import { ApprovalQueue } from '../core/models';
 import { ApprovalsPage } from './approvals';
 
@@ -57,13 +55,7 @@ describe('ApprovalsPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ApprovalsPage],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        providePrimeNG({ theme: 'none' }),
-        MessageService,
-      ],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   });

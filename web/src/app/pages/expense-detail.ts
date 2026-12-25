@@ -1,10 +1,7 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { Message } from 'primeng/message';
-import { Tag } from 'primeng/tag';
 import { ApiService, openBlob } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import {
@@ -15,6 +12,9 @@ import {
   problemMessage,
 } from '../core/format';
 import { ApprovalStep, ExpenseClaim } from '../core/models';
+import { Notice } from '../ui/notice';
+import { StatusChip } from '../ui/status-chip';
+import { ToastService } from '../ui/toast.service';
 
 const STEP_LABEL: Record<ApprovalStep['action'], string> = {
   Submitted: 'Submitted',
@@ -27,7 +27,7 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
 
 @Component({
   selector: 'app-expense-detail',
-  imports: [RouterLink, Button, Card, Message, Tag],
+  imports: [RouterLink, MatButton, MatIcon, Notice, StatusChip],
   styles: `
     .head {
       display: flex;
@@ -39,7 +39,13 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
     h1 {
       margin: 0;
       font-size: 1.5rem;
+      font-weight: 600;
       flex: 1;
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.05rem;
+      font-weight: 600;
     }
     table {
       width: 100%;
@@ -49,12 +55,12 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
     td {
       text-align: left;
       padding: 0.55rem 0.5rem;
-      border-bottom: 1px solid var(--p-content-border-color);
+      border-bottom: 1px solid var(--app-border);
       vertical-align: top;
     }
     th {
       font-size: 0.8rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       font-weight: 600;
     }
     td.num,
@@ -62,8 +68,10 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
       text-align: right;
       white-space: nowrap;
     }
+    td.date {
+      white-space: nowrap;
+    }
     .warn {
-      color: var(--p-orange-700);
       font-size: 0.85rem;
       display: block;
     }
@@ -80,7 +88,7 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
     }
     li {
       padding: 0.5rem 0 0.5rem 1.2rem;
-      border-left: 2px solid var(--p-primary-200);
+      border-left: 2px solid #c7d2fe;
       position: relative;
     }
     li::before {
@@ -91,15 +99,19 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
       width: 10px;
       height: 10px;
       border-radius: 50%;
-      background: var(--p-primary-500);
+      background: var(--app-primary);
     }
     li small {
       display: block;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     .total td {
       font-weight: 700;
       border-bottom: none;
+    }
+    .receipt {
+      padding: 0 0.5rem;
+      min-width: 0;
     }
     @media (max-width: 900px) {
       .grid {
@@ -111,32 +123,26 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
     @if (claim(); as c) {
       <div class="head">
         <h1>{{ c.title }}</h1>
-        <p-tag [value]="statusLabel(c.status)" [severity]="statusSeverity(c.status)" />
+        <app-status [label]="statusLabel(c.status)" [tone]="statusSeverity(c.status)" />
         @if (canReimburse()) {
-          <p-button
-            label="Mark as paid"
-            icon="pi pi-check"
-            (onClick)="reimburse(c)"
-            [loading]="busy()"
-          />
+          <button mat-flat-button (click)="reimburse(c)" [disabled]="busy()">
+            <mat-icon>payments</mat-icon> Mark as paid
+          </button>
         }
         @if (c.canCancel && isMine()) {
-          <p-button
-            label="Withdraw"
-            severity="secondary"
-            [outlined]="true"
-            (onClick)="cancel(c)"
-            [loading]="busy()"
-          />
+          <button mat-stroked-button (click)="cancel(c)" [disabled]="busy()">Withdraw</button>
         }
       </div>
       @if (c.decisionNote) {
-        <p-message [severity]="c.status === 'Rejected' ? 'error' : 'info'" class="mb-3">{{
-          'Note from the approver: ' + c.decisionNote
-        }}</p-message>
+        <app-notice
+          [tone]="c.status === 'Rejected' ? 'error' : 'info'"
+          class="mb-3"
+          style="display: block"
+          >Note from the approver: {{ c.decisionNote }}</app-notice
+        >
       }
       <div class="grid">
-        <p-card>
+        <section class="panel">
           <p>
             {{ c.employeeName }} · submitted {{ when(c.submittedAtUtc) }}
             @if (c.needsFinanceApproval) {
@@ -161,21 +167,17 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
                   <td>
                     {{ i.description }}
                     @if (i.policyWarning) {
-                      <span class="warn"
-                        ><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+                      <span class="warn warn-text"
+                        ><mat-icon class="inline" aria-hidden="true">warning</mat-icon>
                         {{ i.policyWarning }}</span
                       >
                     }
                   </td>
                   <td>
                     @if (i.receipt; as r) {
-                      <p-button
-                        [label]="r.fileName"
-                        icon="pi pi-paperclip"
-                        size="small"
-                        [link]="true"
-                        (onClick)="openReceipt(r.id)"
-                      />
+                      <button mat-button class="receipt" (click)="openReceipt(r.id)">
+                        <mat-icon>attach_file</mat-icon>{{ r.fileName }}
+                      </button>
                     } @else {
                       –
                     }
@@ -189,8 +191,9 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
               </tr>
             </tbody>
           </table>
-        </p-card>
-        <p-card header="History">
+        </section>
+        <section class="panel">
+          <h2>History</h2>
           <ol>
             @for (h of c.history; track $index) {
               <li>
@@ -202,11 +205,11 @@ const STEP_LABEL: Record<ApprovalStep['action'], string> = {
               </li>
             }
           </ol>
-        </p-card>
+        </section>
       </div>
       <p><a routerLink="/expenses">Back to my expenses</a></p>
     } @else if (error()) {
-      <p-message severity="error">{{ error()! }}</p-message>
+      <app-notice tone="error">{{ error() }}</app-notice>
     }
   `,
 })
@@ -215,7 +218,7 @@ export class ExpenseDetailPage implements OnInit {
 
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
-  private readonly toast = inject(MessageService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   protected readonly claim = signal<ExpenseClaim | null>(null);

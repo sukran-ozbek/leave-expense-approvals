@@ -1,18 +1,18 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormField, MatLabel, MatPrefix, MatSuffix } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { DatePicker } from 'primeng/datepicker';
-import { InputNumber } from 'primeng/inputnumber';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Select } from 'primeng/select';
 import { ApiService } from '../core/api.service';
 import { DraftItem, draftProblems, draftTotal, itemHints } from '../core/expense-rules';
 import { formatMoney, problemMessage, toIsoDay } from '../core/format';
 import { ExpenseCategory, ExpensePolicy } from '../core/models';
+import { Notice } from '../ui/notice';
+import { ToastService } from '../ui/toast.service';
 
 const CATEGORIES: ExpenseCategory[] = [
   'Travel',
@@ -28,32 +28,35 @@ const CATEGORIES: ExpenseCategory[] = [
   imports: [
     FormsModule,
     RouterLink,
-    Button,
-    Card,
-    DatePicker,
-    InputNumber,
-    InputText,
-    Message,
-    Select,
+    MatButton,
+    MatIconButton,
+    MatDatepickerModule,
+    MatFormField,
+    MatLabel,
+    MatPrefix,
+    MatSuffix,
+    MatIcon,
+    MatInput,
+    MatSelect,
+    MatOption,
+    Notice,
   ],
   styles: `
     h1 {
       margin: 0 0 1rem;
       font-size: 1.5rem;
-    }
-    label {
       font-weight: 600;
-      font-size: 0.85rem;
-      display: block;
-      margin-bottom: 0.3rem;
     }
     .item {
       display: grid;
-      grid-template-columns: 150px 170px 130px 1fr auto;
-      gap: 0.6rem;
-      align-items: end;
-      padding: 0.9rem 0;
-      border-bottom: 1px solid var(--p-content-border-color);
+      grid-template-columns: 170px 170px 140px 1fr auto;
+      gap: 0 0.6rem;
+      align-items: start;
+      padding: 0.9rem 0 0.4rem;
+      border-bottom: 1px solid var(--app-border);
+    }
+    .item > button {
+      margin-top: 0.3rem;
     }
     .receipt {
       grid-column: 1 / -1;
@@ -62,15 +65,10 @@ const CATEGORIES: ExpenseCategory[] = [
       align-items: center;
       flex-wrap: wrap;
       font-size: 0.9rem;
-    }
-    .hint {
-      font-size: 0.85rem;
-    }
-    .warn {
-      color: var(--p-orange-700);
+      margin: -0.5rem 0 0.5rem;
     }
     .ok {
-      color: var(--p-green-700);
+      color: #15803d;
     }
     .footer {
       display: flex;
@@ -85,15 +83,21 @@ const CATEGORIES: ExpenseCategory[] = [
     }
     .policy {
       font-size: 0.85rem;
-      color: var(--p-text-muted-color);
-      margin: 0.25rem 0 0.75rem;
+      color: var(--app-muted);
+      margin: -0.5rem 0 0.25rem;
     }
-    input[type='file'] {
+    .file {
       font-size: 0.85rem;
     }
     .problems {
-      margin: 0.5rem 0 0;
+      margin: 0;
       padding-left: 1.1rem;
+    }
+    .hidden-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
     }
     @media (max-width: 900px) {
       .item {
@@ -103,18 +107,17 @@ const CATEGORIES: ExpenseCategory[] = [
   `,
   template: `
     <h1>New expense claim</h1>
-    <p-card>
-      <div>
-        <label for="title">Title</label>
+    <section class="panel">
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Title</mat-label>
         <input
-          pInputText
-          id="title"
+          matInput
           [(ngModel)]="title"
+          (ngModelChange)="touch()"
           maxlength="120"
           placeholder="For example: Customer visit, Hamburg"
-          class="w-full"
         />
-      </div>
+      </mat-form-field>
       @if (policy(); as p) {
         <p class="policy">
           Receipts are needed for items over {{ money(p.receiptRequiredAbove) }}. Claims of
@@ -124,100 +127,98 @@ const CATEGORIES: ExpenseCategory[] = [
       }
 
       @for (item of items(); track $index; let i = $index) {
-        <div class="item">
-          <div>
-            <label [for]="'date' + i">Date</label>
-            <p-datepicker
-              [inputId]="'date' + i"
-              [(ngModel)]="item.date"
-              [maxDate]="today"
-              [minDate]="oldest()"
-              dateFormat="d M yy"
-              [firstDayOfWeek]="1"
-              appendTo="body"
-              class="w-full"
-              (onSelect)="touch()"
-            />
-          </div>
-          <div>
-            <label [for]="'cat' + i">Category</label>
-            <p-select
-              [inputId]="'cat' + i"
-              [options]="categories"
-              [(ngModel)]="item.category"
-              (onChange)="touch()"
-              appendTo="body"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label [for]="'amount' + i">Amount</label>
-            <p-inputnumber
-              [inputId]="'amount' + i"
-              [(ngModel)]="item.amount"
-              mode="currency"
-              [currency]="currency()"
-              locale="en-GB"
-              [min]="0"
-              [max]="10000"
-              (onInput)="onAmount(item, $event.value)"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label [for]="'desc' + i">What was it?</label>
+        <div class="item" [attr.aria-label]="'Item ' + (i + 1)" role="group">
+          <mat-form-field appearance="outline">
+            <mat-label>Date</mat-label>
             <input
-              pInputText
-              [id]="'desc' + i"
+              matInput
+              [matDatepicker]="dp"
+              [(ngModel)]="item.date"
+              (dateChange)="touch()"
+              [max]="today"
+              [min]="oldest()"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="dp" />
+            <mat-datepicker #dp />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Category</mat-label>
+            <mat-select [(ngModel)]="item.category" (selectionChange)="touch()">
+              @for (c of categories; track c) {
+                <mat-option [value]="c">{{ c }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Amount</mat-label>
+            <span matTextPrefix>{{ symbol() }}&nbsp;</span>
+            <input
+              matInput
+              type="number"
+              inputmode="decimal"
+              min="0"
+              max="10000"
+              step="0.01"
+              [ngModel]="item.amount"
+              (ngModelChange)="onAmount(item, $event)"
+            />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>What was it?</mat-label>
+            <input
+              matInput
               [(ngModel)]="item.description"
+              (ngModelChange)="touch()"
               maxlength="200"
               placeholder="Train to Munich"
-              class="w-full"
             />
-          </div>
-          <p-button
-            icon="pi pi-trash"
-            severity="secondary"
-            [text]="true"
-            [ariaLabel]="'Remove item ' + (i + 1)"
-            (onClick)="remove(i)"
+          </mat-form-field>
+          <button
+            mat-icon-button
+            [attr.aria-label]="'Remove item ' + (i + 1)"
+            (click)="remove(i)"
             [disabled]="items().length === 1"
-          />
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
           <div class="receipt">
             @if (item.receiptName) {
               <span class="ok"
-                ><i class="pi pi-paperclip" aria-hidden="true"></i> {{ item.receiptName }}</span
+                ><mat-icon class="inline" aria-hidden="true">attach_file</mat-icon>
+                {{ item.receiptName }}</span
               >
-              <p-button
-                label="Remove receipt"
-                size="small"
-                [text]="true"
-                (onClick)="item.receiptId = null; item.receiptName = null; touch()"
-              />
+              <button mat-button (click)="item.receiptId = null; item.receiptName = null; touch()">
+                Remove receipt
+              </button>
             } @else {
-              <label class="hint" [for]="'file' + i" style="margin: 0"
-                >Receipt (PDF, JPG or PNG, up to 5 MB)</label
-              >
               <input
+                class="hidden-input"
                 type="file"
+                #file
                 [id]="'file' + i"
                 accept="application/pdf,image/jpeg,image/png"
                 (change)="upload(item, $event)"
-                [disabled]="item.uploading"
               />
-              @if (item.uploading) {
-                <span class="hint">Uploading…</span>
-              }
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="file.click()"
+                [disabled]="item.uploading"
+              >
+                <mat-icon>upload_file</mat-icon>
+                {{ item.uploading ? 'Uploading…' : 'Attach receipt' }}
+              </button>
+              <span class="file muted">PDF, JPG or PNG, up to 5 MB</span>
             }
             @if (hints(item).needsReceipt) {
-              <span class="hint warn"
-                ><i class="pi pi-paperclip" aria-hidden="true"></i> This amount needs a
-                receipt</span
+              <span class="warn-text"
+                ><mat-icon class="inline" aria-hidden="true">attach_file</mat-icon> This amount
+                needs a receipt</span
               >
             }
             @if (hints(item).overLimitBy; as over) {
-              <span class="hint warn"
-                ><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span class="warn-text"
+                ><mat-icon class="inline" aria-hidden="true">warning</mat-icon>
                 {{ money(over) }} over the {{ item.category.toLowerCase() }} limit. You can still
                 submit; your manager will see it.</span
               >
@@ -226,53 +227,44 @@ const CATEGORIES: ExpenseCategory[] = [
         </div>
       }
 
-      <p-button
-        label="Add item"
-        icon="pi pi-plus"
-        severity="secondary"
-        [outlined]="true"
-        (onClick)="add()"
-        styleClass="mt-3"
-        [disabled]="items().length >= 30"
-      />
+      <button mat-stroked-button class="mt-3" (click)="add()" [disabled]="items().length >= 30">
+        <mat-icon>add</mat-icon> Add item
+      </button>
 
       @if (showProblems() && problems().length) {
-        <p-message severity="warn" class="mt-3">
+        <app-notice tone="warn" class="mt-3" style="display: block">
           <ul class="problems">
             @for (p of problems(); track p) {
               <li>{{ p }}</li>
             }
           </ul>
-        </p-message>
+        </app-notice>
       }
       @if (error()) {
-        <p-message severity="error" class="mt-3">{{ error()! }}</p-message>
+        <app-notice tone="error" class="mt-3" style="display: block">{{ error() }}</app-notice>
       }
 
       <div class="footer">
         <span class="total"
           >Total <strong>{{ money(total()) }}</strong>
           @if (policy() && total() >= policy()!.financeApprovalThreshold) {
-            <small class="hint"> · needs finance approval too</small>
+            <small class="muted"> · needs finance approval too</small>
           }
         </span>
         <span>
-          <p-button label="Back" severity="secondary" [text]="true" routerLink="/expenses" />
-          <p-button
-            label="Submit claim"
-            icon="pi pi-send"
-            [loading]="busy()"
-            (onClick)="submit()"
-          />
+          <a mat-button routerLink="/expenses">Back</a>
+          <button mat-flat-button (click)="submit()" [disabled]="busy()">
+            <mat-icon>send</mat-icon> Submit claim
+          </button>
         </span>
       </div>
-    </p-card>
+    </section>
   `,
 })
 export class ExpenseFormPage implements OnInit {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
-  private readonly toast = inject(MessageService);
+  private readonly toast = inject(ToastService);
 
   protected readonly categories = CATEGORIES;
   protected readonly today = new Date();
@@ -285,6 +277,12 @@ export class ExpenseFormPage implements OnInit {
   private readonly version = signal(0);
 
   protected readonly currency = computed(() => this.policy()?.currency ?? 'EUR');
+  protected readonly symbol = computed(
+    () =>
+      new Intl.NumberFormat('en-GB', { style: 'currency', currency: this.currency() })
+        .formatToParts(0)
+        .find((p) => p.type === 'currency')?.value ?? this.currency(),
+  );
   protected readonly oldest = computed(() => {
     const d = new Date();
     d.setDate(d.getDate() - (this.policy()?.maxAgeDays ?? 90));
@@ -316,7 +314,9 @@ export class ExpenseFormPage implements OnInit {
   }
 
   protected onAmount(item: DraftItem, value: unknown): void {
-    item.amount = typeof value === 'number' ? value : null;
+    const n =
+      typeof value === 'number' ? value : value === '' || value === null ? NaN : Number(value);
+    item.amount = Number.isFinite(n) ? n : null;
     this.touch();
   }
 

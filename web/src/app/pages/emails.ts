@@ -1,17 +1,18 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, OnInit, signal } from '@angular/core';
-import { Message } from 'primeng/message';
-import { Tag } from 'primeng/tag';
 import { ApiService } from '../core/api.service';
 import { EmailMessage } from '../core/models';
+import { Notice } from '../ui/notice';
+import { StatusChip } from '../ui/status-chip';
 
 @Component({
   selector: 'app-emails',
-  imports: [DatePipe, Message, Tag],
+  imports: [DatePipe, Notice, StatusChip],
   styles: `
     h1 {
       margin: 0 0 0.75rem;
       font-size: 1.5rem;
+      font-weight: 600;
     }
     .list {
       display: flex;
@@ -21,7 +22,7 @@ import { EmailMessage } from '../core/models';
     }
     details {
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.6rem;
       padding: 0.7rem 1rem;
     }
@@ -37,20 +38,19 @@ import { EmailMessage } from '../core/models';
       font-weight: 600;
     }
     summary small {
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     pre {
       white-space: pre-wrap;
       font-family: inherit;
       margin: 0.75rem 0 0;
-      color: var(--p-text-color);
     }
   `,
   template: `
     <h1>Emails sent</h1>
-    <p-message severity="info"
+    <app-notice
       >Demo mode: no SMTP server is set up, so messages are written here and to the log instead of
-      being sent. Add SMTP settings to send them for real.</p-message
+      being sent. Add SMTP settings to send them for real.</app-notice
     >
     <div class="list">
       @for (m of emails(); track m.id) {
@@ -58,16 +58,14 @@ import { EmailMessage } from '../core/models';
           <summary>
             <span class="subject">{{ m.subject }}</span>
             <small>to {{ m.to }} · {{ m.createdAtUtc | date: 'd MMM, HH:mm' }}</small>
-            <p-tag
-              [value]="m.state === 'LoggedOnly' ? 'Logged only' : m.state"
-              [severity]="
-                m.state === 'Failed' ? 'danger' : m.state === 'Sent' ? 'success' : 'secondary'
-              "
+            <app-status
+              [label]="m.state === 'LoggedOnly' ? 'Logged only' : m.state"
+              [tone]="m.state === 'Failed' ? 'danger' : m.state === 'Sent' ? 'success' : 'neutral'"
             />
           </summary>
           <pre>{{ m.body }}</pre>
           @if (m.lastError) {
-            <p-message severity="error">{{ m.lastError }}</p-message>
+            <app-notice tone="error">{{ m.lastError }}</app-notice>
           }
         </details>
       } @empty {

@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ExpenseStatus, LeaveStatus, LeaveType } from './models';
 
-type Severity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+import type { Tone } from '../ui/status-chip';
+
+type Severity = Tone;
 
 /** Dates from the API are ISO strings (yyyy-MM-dd); parse them as local calendar days, not UTC instants. */
 export function parseDay(iso: string): Date {
@@ -83,7 +85,7 @@ export function leaveStatusSeverity(s: LeaveStatus): Severity {
       ? 'warn'
       : s === 'Rejected'
         ? 'danger'
-        : 'secondary';
+        : 'neutral';
 }
 
 export function expenseStatusLabel(s: ExpenseStatus): string {
@@ -115,7 +117,7 @@ export function expenseStatusSeverity(s: ExpenseStatus): Severity {
     case 'Rejected':
       return 'danger';
     default:
-      return 'secondary';
+      return 'neutral';
   }
 }
 

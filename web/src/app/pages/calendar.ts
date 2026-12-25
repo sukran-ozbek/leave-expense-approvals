@@ -1,7 +1,9 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button } from 'primeng/button';
-import { Select } from 'primeng/select';
+import { MatIconButton } from '@angular/material/button';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { buildGrid, monthTitle, shiftMonth } from '../core/calendar-grid';
@@ -10,7 +12,7 @@ import { Department, TeamCalendar } from '../core/models';
 
 @Component({
   selector: 'app-calendar',
-  imports: [FormsModule, Button, Select],
+  imports: [FormsModule, MatIconButton, MatFormField, MatLabel, MatIcon, MatSelect, MatOption],
   styles: `
     .head {
       display: flex;
@@ -19,9 +21,13 @@ import { Department, TeamCalendar } from '../core/models';
       flex-wrap: wrap;
       margin-bottom: 1rem;
     }
+    .dept {
+      width: 14rem;
+    }
     h1 {
       margin: 0;
       font-size: 1.5rem;
+      font-weight: 600;
       flex: 1;
     }
     .month {
@@ -32,7 +38,7 @@ import { Department, TeamCalendar } from '../core/models';
     .scroll {
       overflow-x: auto;
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.75rem;
     }
     table {
@@ -41,7 +47,7 @@ import { Department, TeamCalendar } from '../core/models';
     }
     th,
     td {
-      border-bottom: 1px solid var(--p-content-border-color);
+      border-bottom: 1px solid var(--app-border);
       padding: 0;
       text-align: center;
     }
@@ -57,24 +63,24 @@ import { Department, TeamCalendar } from '../core/models';
     }
     td.name small {
       display: block;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     th.day {
       width: 26px;
       min-width: 26px;
       padding: 0.3rem 0;
       font-weight: 500;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     th.day b {
       display: block;
-      color: var(--p-text-color);
+      color: var(--app-text);
     }
     .off {
       background: #f1f5f9;
     }
     .today {
-      box-shadow: inset 0 -3px 0 var(--p-primary-500);
+      box-shadow: inset 0 -3px 0 var(--app-primary);
     }
     td.cell {
       height: 34px;
@@ -113,7 +119,7 @@ import { Department, TeamCalendar } from '../core/models';
       flex-wrap: wrap;
       font-size: 0.85rem;
       margin-top: 0.75rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     .legend span {
       display: inline-flex;
@@ -128,7 +134,7 @@ import { Department, TeamCalendar } from '../core/models';
     }
     .total {
       padding: 0 0.6rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       white-space: nowrap;
     }
   `,
@@ -136,31 +142,22 @@ import { Department, TeamCalendar } from '../core/models';
     <div class="head">
       <h1>Team calendar · {{ cal()?.department }}</h1>
       @if (isAdmin()) {
-        <p-select
-          [options]="departments()"
-          optionLabel="name"
-          optionValue="id"
-          [ngModel]="departmentId()"
-          (ngModelChange)="pickDepartment($event)"
-          placeholder="Department"
-          ariaLabel="Department"
-        />
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dept">
+          <mat-label>Department</mat-label>
+          <mat-select [ngModel]="departmentId()" (ngModelChange)="pickDepartment($event)">
+            @for (d of departments(); track d.id) {
+              <mat-option [value]="d.id">{{ d.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       }
-      <p-button
-        icon="pi pi-chevron-left"
-        [text]="true"
-        severity="secondary"
-        ariaLabel="Previous month"
-        (onClick)="go(-1)"
-      />
+      <button mat-icon-button aria-label="Previous month" (click)="go(-1)">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
       <span class="month">{{ title() }}</span>
-      <p-button
-        icon="pi pi-chevron-right"
-        [text]="true"
-        severity="secondary"
-        ariaLabel="Next month"
-        (onClick)="go(1)"
-      />
+      <button mat-icon-button aria-label="Next month" (click)="go(1)">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
     </div>
 
     @if (grid(); as g) {

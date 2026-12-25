@@ -1,14 +1,11 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { Checkbox } from 'primeng/checkbox';
-import { DatePicker } from 'primeng/datepicker';
-import { Message } from 'primeng/message';
-import { Select } from 'primeng/select';
-import { Tag } from 'primeng/tag';
-import { Textarea } from 'primeng/textarea';
+import { MatButton } from '@angular/material/button';
+import { MatCheckbox } from '@angular/material/checkbox';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatOption, MatSelect } from '@angular/material/select';
 import { ApiService } from '../core/api.service';
 import {
   formatDays,
@@ -19,10 +16,27 @@ import {
   toIsoDay,
 } from '../core/format';
 import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/models';
+import { Notice } from '../ui/notice';
+import { StatusChip } from '../ui/status-chip';
+import { ToastService } from '../ui/toast.service';
 
 @Component({
   selector: 'app-leave',
-  imports: [FormsModule, Button, Card, Checkbox, DatePicker, Message, Select, Tag, Textarea],
+  imports: [
+    FormsModule,
+    MatButton,
+    MatCheckbox,
+    MatDatepickerModule,
+    MatFormField,
+    MatLabel,
+    MatHint,
+    MatSuffix,
+    MatInput,
+    MatSelect,
+    MatOption,
+    Notice,
+    StatusChip,
+  ],
   styles: `
     .grid {
       display: grid;
@@ -38,39 +52,30 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
     }
     .stat {
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.75rem;
       padding: 0.9rem 1rem;
     }
     .stat span {
       display: block;
       font-size: 0.8rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     .stat strong {
       font-size: 1.6rem;
+      font-weight: 600;
     }
     form {
       display: flex;
       flex-direction: column;
-      gap: 0.9rem;
-    }
-    label {
-      font-weight: 600;
-      font-size: 0.9rem;
-      display: block;
-      margin-bottom: 0.3rem;
-    }
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+      gap: 0.25rem;
     }
     .preview {
-      background: var(--p-primary-50);
+      background: var(--app-primary-soft);
       border-radius: 0.5rem;
       padding: 0.6rem 0.8rem;
       font-size: 0.9rem;
+      margin-bottom: 0.75rem;
     }
     .list {
       display: flex;
@@ -82,7 +87,7 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
       align-items: center;
       gap: 1rem;
       background: #fff;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.75rem;
       padding: 0.8rem 1rem;
     }
@@ -92,30 +97,32 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
     }
     .req small {
       display: block;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       margin-top: 0.15rem;
+    }
+    .half {
+      margin: -0.25rem 0 0.5rem;
     }
     h1 {
       margin: 0 0 1rem;
       font-size: 1.5rem;
+      font-weight: 600;
     }
     h2 {
       font-size: 1.05rem;
       margin: 0 0 0.75rem;
+      font-weight: 600;
     }
     @media (max-width: 900px) {
       .grid {
         grid-template-columns: 1fr;
-      }
-      .stats {
-        grid-template-columns: 1fr 1fr 1fr;
       }
     }
   `,
   template: `
     <h1>My leave</h1>
     @if (balance(); as b) {
-      <div class="stats" aria-label="Annual leave {{ b.year }}">
+      <div class="stats" [attr.aria-label]="'Annual leave ' + b.year">
         <div class="stat">
           <span>Annual leave {{ b.year }}</span
           ><strong>{{ b.entitlement }}</strong> days
@@ -132,63 +139,54 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
       </div>
     }
     <div class="grid">
-      <p-card>
+      <section class="panel">
         <h2>Request time off</h2>
         <form (ngSubmit)="submit()">
-          <div>
-            <label for="type">Type</label>
-            <p-select
-              inputId="type"
-              name="type"
-              [options]="types"
-              optionLabel="label"
-              optionValue="value"
-              [(ngModel)]="type"
-              (onChange)="refreshPreview()"
-              class="w-full"
-            />
-          </div>
-          <div>
-            <label for="dates">Dates</label>
-            <p-datepicker
-              inputId="dates"
-              name="dates"
-              selectionMode="range"
-              [(ngModel)]="range"
-              (onSelect)="refreshPreview()"
-              [minDate]="minDate()"
-              [showIcon]="true"
-              dateFormat="d M yy"
-              [firstDayOfWeek]="1"
-              [readonlyInput]="true"
-              class="w-full"
-              placeholder="Pick the first and last day"
-            />
-          </div>
-          @if (singleDay()) {
-            <div class="row">
-              <p-checkbox
-                inputId="half"
-                name="half"
-                [binary]="true"
-                [(ngModel)]="halfDay"
-                (onChange)="refreshPreview()"
+          <mat-form-field appearance="outline">
+            <mat-label>Type</mat-label>
+            <mat-select name="type" [(ngModel)]="type" (selectionChange)="refreshPreview()">
+              @for (t of types; track t.value) {
+                <mat-option [value]="t.value">{{ t.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>First and last day</mat-label>
+            <mat-date-range-input [rangePicker]="picker" [min]="minDate()">
+              <input
+                matStartDate
+                name="start"
+                placeholder="From"
+                [(ngModel)]="start"
+                (dateChange)="refreshPreview()"
               />
-              <label for="half" style="margin: 0; font-weight: 400">Half day</label>
-            </div>
+              <input
+                matEndDate
+                name="end"
+                placeholder="To"
+                [(ngModel)]="end"
+                (dateChange)="refreshPreview()"
+              />
+            </mat-date-range-input>
+            <mat-datepicker-toggle matIconSuffix [for]="picker" />
+            <mat-date-range-picker #picker />
+            <mat-hint>Pick the same day twice for a single day</mat-hint>
+          </mat-form-field>
+          @if (singleDay()) {
+            <mat-checkbox class="half" name="half" [(ngModel)]="halfDay" (change)="refreshPreview()"
+              >Half day</mat-checkbox
+            >
           }
-          <div>
-            <label for="reason">Note for your manager <small>(optional)</small></label>
+          <mat-form-field appearance="outline">
+            <mat-label>Note for your manager (optional)</mat-label>
             <textarea
-              pTextarea
-              id="reason"
+              matInput
               name="reason"
               rows="2"
               maxlength="500"
               [(ngModel)]="reason"
-              class="w-full"
             ></textarea>
-          </div>
+          </mat-form-field>
           @if (preview(); as p) {
             <div class="preview" role="status">
               This uses <strong>{{ days(p.days) }}</strong>
@@ -202,22 +200,19 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
             </div>
           }
           @if (type === 'Sick') {
-            <p-message severity="info" size="small"
+            <app-notice class="mb-3"
               >Sick leave is recorded straight away and your manager is told. It doesn't use your
-              annual leave.</p-message
+              annual leave.</app-notice
             >
           }
           @if (error()) {
-            <p-message severity="error">{{ error()! }}</p-message>
+            <app-notice tone="error" class="mb-3">{{ error() }}</app-notice>
           }
-          <p-button
-            type="submit"
-            [label]="type === 'Sick' ? 'Record sick leave' : 'Send request'"
-            [loading]="busy()"
-            [disabled]="!range?.[1] && !range?.[0]"
-          />
+          <button mat-flat-button type="submit" [disabled]="busy() || !start">
+            {{ type === 'Sick' ? 'Record sick leave' : 'Send request' }}
+          </button>
         </form>
-      </p-card>
+      </section>
 
       <section>
         <h2>Requests</h2>
@@ -236,15 +231,9 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
                   }
                 </small>
               </div>
-              <p-tag [value]="r.status" [severity]="severity(r.status)" />
+              <app-status [label]="r.status" [tone]="severity(r.status)" />
               @if (r.canCancel) {
-                <p-button
-                  label="Cancel"
-                  size="small"
-                  severity="secondary"
-                  [outlined]="true"
-                  (onClick)="cancel(r)"
-                />
+                <button mat-stroked-button (click)="cancel(r)">Cancel</button>
               }
             </div>
           } @empty {
@@ -257,7 +246,7 @@ import { LeaveBalance, LeavePreview, LeaveRequest, LeaveType } from '../core/mod
 })
 export class LeavePage implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly toast = inject(MessageService);
+  private readonly toast = inject(ToastService);
 
   protected readonly types: { label: string; value: LeaveType }[] = [
     { label: 'Annual leave', value: 'Annual' },
@@ -266,7 +255,8 @@ export class LeavePage implements OnInit {
   ];
 
   protected type: LeaveType = 'Annual';
-  protected range: (Date | null)[] | null = null;
+  protected start: Date | null = null;
+  protected end: Date | null = null;
   protected halfDay = false;
   protected reason = '';
 
@@ -275,17 +265,16 @@ export class LeavePage implements OnInit {
   protected readonly preview = signal<LeavePreview | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly rangeVersion = signal(0);
+  private readonly formVersion = signal(0);
 
   protected readonly singleDay = computed(() => {
-    this.rangeVersion();
-    const [a, b] = this.range ?? [];
-    return !!a && (!b || a.getTime() === b.getTime());
+    this.formVersion();
+    return !!this.start && (!this.end || this.start.getTime() === this.end.getTime());
   });
 
   /** Sick leave can be recorded up to 14 days back; the rest starts today or later. */
   protected readonly minDate = computed(() => {
-    this.rangeVersion();
+    this.formVersion();
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     if (this.type === 'Sick') {
@@ -311,15 +300,14 @@ export class LeavePage implements OnInit {
   }
 
   private dates(): { start: string; end: string } | null {
-    const [a, b] = this.range ?? [];
-    if (!a) {
+    if (!this.start) {
       return null;
     }
-    return { start: toIsoDay(a), end: toIsoDay(b ?? a) };
+    return { start: toIsoDay(this.start), end: toIsoDay(this.end ?? this.start) };
   }
 
   protected refreshPreview(): void {
-    this.rangeVersion.update((v) => v + 1);
+    this.formVersion.update((v) => v + 1);
     this.error.set(null);
     const d = this.dates();
     if (!d) {
@@ -362,11 +350,12 @@ export class LeavePage implements OnInit {
                 ? 'Get well soon. Your manager has been told.'
                 : 'Your manager gets an email and can decide in ClearDesk.',
           });
-          this.range = null;
+          this.start = null;
+          this.end = null;
           this.reason = '';
           this.halfDay = false;
           this.preview.set(null);
-          this.rangeVersion.update((v) => v + 1);
+          this.formVersion.update((v) => v + 1);
           this.load();
         },
         error: (err) => {

@@ -1,12 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatFormField, MatLabel, MatSuffix } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
-import { Button } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { Message } from 'primeng/message';
-import { Password } from 'primeng/password';
 import { AuthService } from '../core/auth.service';
 import { problemMessage } from '../core/format';
+import { Notice } from '../ui/notice';
 
 export const DEMO_ACCOUNTS = [
   {
@@ -37,7 +39,18 @@ export const DEMO_ACCOUNTS = [
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, Button, InputText, Password, Message],
+  imports: [
+    FormsModule,
+    MatButton,
+    MatIconButton,
+    MatFormField,
+    MatLabel,
+    MatSuffix,
+    MatInput,
+    MatIcon,
+    MatProgressSpinner,
+    Notice,
+  ],
   styles: `
     .wrap {
       min-height: 100vh;
@@ -59,25 +72,21 @@ export const DEMO_ACCOUNTS = [
     h1 {
       margin: 0 0 0.25rem;
       font-size: 1.6rem;
+      font-weight: 600;
     }
     .lead {
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
       margin: 0 0 1.5rem;
     }
     form {
       display: flex;
       flex-direction: column;
-      gap: 0.9rem;
-    }
-    label {
-      font-weight: 600;
-      font-size: 0.9rem;
-      display: block;
-      margin-bottom: 0.3rem;
+      gap: 0.25rem;
     }
     .demo h2 {
       font-size: 1rem;
       margin: 0 0 0.75rem;
+      font-weight: 600;
     }
     .account {
       display: flex;
@@ -85,36 +94,42 @@ export const DEMO_ACCOUNTS = [
       text-align: left;
       gap: 0.75rem;
       align-items: center;
-      border: 1px solid var(--p-content-border-color);
+      border: 1px solid var(--app-border);
       border-radius: 0.6rem;
       padding: 0.7rem 0.9rem;
       margin-bottom: 0.6rem;
       background: #fff;
       cursor: pointer;
       font: inherit;
+      color: inherit;
     }
-    .account:hover {
-      border-color: var(--p-primary-color);
-      background: var(--p-primary-50);
+    .account:hover,
+    .account:focus-visible {
+      border-color: var(--app-primary);
+      background: var(--app-primary-soft);
     }
     .account strong {
       display: block;
+      font-weight: 600;
     }
     .account small {
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
     }
     .role {
       margin-left: auto;
       font-size: 0.75rem;
       font-weight: 600;
-      color: var(--p-primary-700);
-      background: var(--p-primary-50);
+      color: #3730a3;
+      background: var(--app-primary-soft);
       padding: 0.15rem 0.5rem;
       border-radius: 1rem;
     }
     .hint {
       font-size: 0.8rem;
-      color: var(--p-text-muted-color);
+      color: var(--app-muted);
+    }
+    .submit {
+      height: 2.75rem;
     }
     @media (max-width: 760px) {
       .panel {
@@ -131,36 +146,49 @@ export const DEMO_ACCOUNTS = [
             Leave, expenses and approvals for Kestrel Labs, a made-up 41-person company.
           </p>
           <form (ngSubmit)="submit()">
-            <div>
-              <label for="email">Work email</label>
+            <mat-form-field appearance="outline">
+              <mat-label>Work email</mat-label>
               <input
-                pInputText
+                matInput
                 id="email"
                 name="email"
                 type="email"
                 autocomplete="username"
                 [(ngModel)]="email"
-                class="w-full"
                 required
               />
-            </div>
-            <div>
-              <label for="password">Password</label>
-              <p-password
-                inputId="password"
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Password</mat-label>
+              <input
+                matInput
+                id="password"
                 name="password"
-                [(ngModel)]="password"
-                [feedback]="false"
-                [toggleMask]="true"
-                class="w-full"
-                inputStyleClass="w-full"
+                [type]="showPassword() ? 'text' : 'password'"
                 autocomplete="current-password"
+                [(ngModel)]="password"
+                required
               />
-            </div>
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                (click)="showPassword.set(!showPassword())"
+              >
+                <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+            </mat-form-field>
             @if (error()) {
-              <p-message severity="error">{{ error()! }}</p-message>
+              <app-notice tone="error" class="mb-3">{{ error() }}</app-notice>
             }
-            <p-button type="submit" label="Sign in" [loading]="busy()" styleClass="w-full" />
+            <button mat-flat-button class="submit" type="submit" [disabled]="busy()">
+              @if (busy()) {
+                <mat-spinner diameter="18" />
+              } @else {
+                Sign in
+              }
+            </button>
           </form>
         </div>
         <div class="demo">
@@ -191,6 +219,7 @@ export class LoginPage {
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly showPassword = signal(false);
 
   protected useDemo(email: string): void {
     this.email = email;
