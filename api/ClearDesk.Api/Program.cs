@@ -21,6 +21,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.UseDatabaseUrlFromEnvironment();
 var config = builder.Configuration;
 var isTesting = builder.Environment.IsEnvironment("Testing");
 
