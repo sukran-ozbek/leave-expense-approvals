@@ -6,7 +6,7 @@ An internal tool for companies of 20 to 200 people that still run leave and expe
 
 The demo company, **Kestrel Labs** (41 people in six departments), and every name, amount and receipt in it are made up.
 
-> **Live demo:** _add your link here_ · **API docs:** _add your link here_/swagger
+> **Live demo:** https://cleardesk-approvals.vercel.app · **API docs:** https://cleardesk-approvals.vercel.app/swagger
 >
 > **Demo logins** (password `demo1234`)
 >
